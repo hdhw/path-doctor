@@ -27,12 +27,23 @@ function Get-PathReport {
             if ($value.Length -eq 0) {
                 $types.Add('empty-entry')
             } else {
-                if (-not [IO.Path]::IsPathRooted($value) -or ($windowsHost -and ($value -match '^[A-Za-z]:(?![\\/])' -or $value -match '^\\(?!\\)'))) {
-                    $types.Add('relative-entry')
-                }
                 try {
-                    $resolved = [IO.Path]::GetFullPath($value)
-                    $key = $resolved.TrimEnd([char[]]@('\', '/'))
+                    $rooted = [IO.Path]::IsPathRooted($value)
+                    $driveRelative = $windowsHost -and $value -match '^[A-Za-z]:(?![\\/])'
+                    $rootRelative = $windowsHost -and $value -match '^[\\/](?![\\/])'
+                    if (-not $rooted -or $driveRelative -or $rootRelative) { $types.Add('relative-entry') }
+                    $basePath = $ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath
+                    if (-not $rooted) {
+                        $resolved = [IO.Path]::GetFullPath([IO.Path]::Combine($basePath, $value))
+                    } elseif ($driveRelative) {
+                        $resolved = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($value)
+                    } elseif ($rootRelative) {
+                        $tail = $value.TrimStart([char[]]@('\', '/'))
+                        $resolved = [IO.Path]::GetFullPath([IO.Path]::Combine([IO.Path]::GetPathRoot($basePath), $tail))
+                    } else {
+                        $resolved = [IO.Path]::GetFullPath($value)
+                    }
+                    $key = $resolved.TrimEnd([char[]]@([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar))
                     if ($seen.ContainsKey($key)) { $types.Add('duplicate-entry') }
                     else { $seen.Add($key, $index) }
                     if (-not (Test-Path -LiteralPath $resolved -PathType Container -ErrorAction Stop)) { $types.Add('missing-directory') }

@@ -33,7 +33,7 @@ On Windows, the default separator is `;`; on Unix, it is `:`. `-Separator` is a 
 
 Entries and findings use zero-based indexes. JSON includes `ok`, `separator`, `totalEntries`, `totalIssues`, `entries`, and `issues`. Text output quotes path values so embedded control characters do not produce misleading lines.
 
-Windows `%VARIABLE%` references are expanded for inspection. Unix `$VARIABLE` expressions are not expanded. Duplicate checks normalize full paths and trailing separators, with case-insensitive comparison on Windows and case-sensitive comparison elsewhere. Symlinks are not resolved to common identities. A duplicate can also have other findings.
+Windows `%VARIABLE%` references are expanded for inspection. Unix `$VARIABLE` expressions are not expanded. Relative entries resolve against PowerShell's current filesystem location; Windows drive-relative entries use that drive's PowerShell location. A path rooted with a single slash on Windows still depends on the current drive and is reported as relative. Duplicate checks normalize full paths and platform directory separators, with case-insensitive comparison on Windows and case-sensitive comparison elsewhere. Symlinks are not resolved to common identities. A duplicate can also have other findings.
 
 The tool inspects the current process environment. It does not inspect registry settings, write PATH, create directories, test executable permissions, or check which executable a command resolves to. Existence and access can change after a report is produced.
 
@@ -53,6 +53,6 @@ $report.issues
 ./test/run.ps1
 ```
 
-Eight standalone tests cover directory resolution, quotes, duplicates, missing directories, invalid/relative entries, custom separators, unchanged environment, and CLI JSON/exit codes. No Pester installation is needed. CI runs PowerShell 7 on Windows and Linux.
+Ten standalone checks cover directory resolution, quotes, duplicates, missing directories, invalid/relative entries, custom separators, unchanged environment, PowerShell location semantics, platform-specific separators, and CLI JSON/exit codes. The Unix separator regression runs on Unix hosts. No Pester installation is needed. CI runs PowerShell 7 on Windows and Linux.
 
 MIT licensed.

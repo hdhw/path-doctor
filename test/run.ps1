@@ -56,6 +56,36 @@ try {
         Assert-True ($report.totalEntries -eq 2) 'custom separator should split entries'
         Assert-True ([Environment]::GetEnvironmentVariable('PATH') -ceq $before) 'PATH was changed'
     }
+    Check 'relative paths resolve from the PowerShell filesystem location' {
+        $previousProcessDirectory = [Environment]::CurrentDirectory
+        $locationPath = $ExecutionContext.SessionState.Path.CurrentFileSystemLocation.ProviderPath
+        try {
+            [Environment]::CurrentDirectory = [IO.Path]::GetPathRoot($locationPath)
+            $report = Get-PathReport -PathValue ('.' + $separator + $locationPath)
+            Assert-True (@($report.issues | Where-Object type -eq 'duplicate-entry').Count -eq 1) 'relative path used process cwd instead of PowerShell location'
+            Assert-True (@($report.issues | Where-Object type -eq 'missing-directory').Count -eq 0) 'relative directory should exist'
+            if ($windowsHost) {
+                $driveRelative = $locationPath.Substring(0, 2) + '.'
+                $report = Get-PathReport -PathValue ($driveRelative + $separator + $locationPath)
+                Assert-True (@($report.issues | Where-Object type -eq 'duplicate-entry').Count -eq 1) 'drive-relative path should use the current drive location'
+                $report = Get-PathReport -PathValue '/root-relative'
+                Assert-True (@($report.issues | Where-Object type -eq 'relative-entry').Count -eq 1) 'forward-slash rooted paths depend on the current drive'
+            }
+        } finally {
+            [Environment]::CurrentDirectory = $previousProcessDirectory
+        }
+    }
+    Check 'normalization preserves a literal Unix trailing backslash' {
+        if (-not $windowsHost) {
+            $plain = Join-Path $testRoot 'plain'
+            $backslash = $plain + '\'
+            [IO.Directory]::CreateDirectory($plain) | Out-Null
+            [IO.Directory]::CreateDirectory($backslash) | Out-Null
+            $report = Get-PathReport -PathValue ($plain + $separator + $backslash)
+            Assert-True (@($report.issues | Where-Object type -eq 'duplicate-entry').Count -eq 0) 'different Unix directory names were merged'
+            Assert-True $report.ok 'both distinct Unix directories should be clean'
+        }
+    }
     Check 'CLI emits JSON and correct exit statuses' {
         $hostExe = (Get-Process -Id $PID).Path
         $cli = Join-Path (Split-Path -Parent $PSScriptRoot) 'path-doctor.ps1'
