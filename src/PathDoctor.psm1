@@ -27,7 +27,9 @@ function Get-PathReport {
             if ($value.Length -eq 0) {
                 $types.Add('empty-entry')
             } else {
-                if (-not [IO.Path]::IsPathRooted($value)) { $types.Add('relative-entry') }
+                if (-not [IO.Path]::IsPathRooted($value) -or ($windowsHost -and ($value -match '^[A-Za-z]:(?![\\/])' -or $value -match '^\\(?!\\)'))) {
+                    $types.Add('relative-entry')
+                }
                 try {
                     $resolved = [IO.Path]::GetFullPath($value)
                     $key = $resolved.TrimEnd([char[]]@('\', '/'))
