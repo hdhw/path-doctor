@@ -67,6 +67,7 @@ try {
         Assert-True (-not ($output | Out-String | ConvertFrom-Json).ok) 'CLI JSON should contain findings'
     }
     Write-Output "$script:passed tests passed."
+    $global:LASTEXITCODE = 0
 } finally {
     $full = [IO.Path]::GetFullPath($testRoot)
     $tempBase = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
